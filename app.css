@@ -292,3 +292,31 @@ svg{display:block}
 .empty{padding:26px 0;text-align:center;font-size:14px;font-weight:600;color:rgba(246,243,236,.34)}
 .footnote{font-size:11px;color:rgba(246,243,236,.28);text-align:center;padding:6px 0 2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ---------- stats strip ---------- */
+.statrow{display:flex;gap:10px;align-items:flex-start}
+.cellstat{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}
+.cellstat span{font-size:11.5px;font-weight:600;color:rgba(246,243,236,.5)}
+.hero .cellstat b{font-size:23px;letter-spacing:-.5px}
+.cellstat b{font-size:18px;font-weight:700;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- goals ---------- */
+.goal-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.goal-title{font-size:17px;font-weight:700;letter-spacing:-.2px}
+.goal-pct{font-size:19px;font-weight:700;color:#F3DFB4}
+.goal-meta{display:flex;justify-content:space-between;font-size:12.5px;font-weight:600;color:rgba(246,243,236,.5)}
+.goal-foot{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.goal-foot .chip{font-size:11px;padding:3px 9px}
+.goal-foot .chip svg{margin-inline-end:4px;opacity:.7}
+
+/* ---------- money ---------- */
+.card-head{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:600;color:rgba(246,243,236,.6);margin-bottom:10px}
+.card-head .num{color:rgba(246,243,236,.45);font-size:12.5px}
+.catrow{display:grid;grid-template-columns:64px 1fr 92px;gap:10px;align-items:center;padding:6px 0}
+.catrow .name{font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.catrow .minibar{height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;display:block}
+.catrow .minibar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#D9B471,#F3DFB4)}
+.catrow .amt{font-size:12.5px;font-weight:700;text-align:left;white-space:nowrap}
+.catrow .amt em{font-style:normal;font-weight:600;color:rgba(246,243,236,.4);font-size:11px}
+.ghead{font-size:11.5px;font-weight:600;color:rgba(246,243,236,.38);padding:10px 0 2px}
+.ghead:first-child{padding-top:0}

@@ -43,63 +43,24 @@ const I = {
 };
 
 /* ---------------- store ---------------- */
-function seed() {
-  const t = todayISO();
-  const h = (name, pattern) => {
-    const done = {};
-    for (let i = 0; i < 34; i++) if (pattern(i)) done[addDays(t, -i)] = 1;
-    return { id: uid(), name, createdAt: addDays(t, -34), done };
-  };
-  const habits = [
-    h('صلاة الفجر', i => i % 7 !== 3 && i % 11 !== 6),
-    h('ورد القرآن', i => i % 7 !== 5),
-    h('رياضة', i => [0, 1, 2, 4, 5, 6, 7, 9, 12, 13].includes(i)),
-    h('مذاكرة برمجة', i => i % 3 !== 2 && i < 20),
-    h('نوم قبل ١٢', i => i % 2 === 0 || i > 18),
-    h('مشي ٣٠ دقيقة', i => [1, 3, 6, 8, 10, 14, 15, 17].includes(i)),
-  ];
-  const tasks = [
-    { id: uid(), title: 'مراجعة حسابات الفرع', priority: 'high', due: t, done: false },
-    { id: uid(), title: 'تذاكر أخميم — دفعة الصبح', priority: 'high', due: t, done: true },
-    { id: uid(), title: 'مكالمة مع عميل سوهاج', priority: 'med', due: t, done: false },
-    { id: uid(), title: 'تعديل صفحة الحجز', priority: 'med', due: addDays(t, 1), done: false },
-    { id: uid(), title: 'تسليم وردية الحسابات', priority: 'low', due: addDays(t, 1), done: false },
-    { id: uid(), title: 'تجديد اشتراك النت', priority: 'med', due: addDays(t, 3), done: false },
-    { id: uid(), title: 'فحص شامل للعربية', priority: 'low', due: addDays(t, 5), done: false },
-    { id: uid(), title: 'مراجعة درس JavaScript', priority: 'high', due: addDays(t, -1), done: false },
-  ];
-  const goals = [
-    { id: uid(), title: 'توفير ٥٠ ألف', target: 50000, current: 18500, due: '2027-06-30' },
-    { id: uid(), title: 'تعلم JavaScript', target: 100, current: 45, due: '2027-02-01' },
-    { id: uid(), title: 'وزن ٨٠ كجم', target: 80, current: 88, due: '2027-04-01' },
-  ];
-  const m = (type, amount, cat, d, note) => ({ id: uid(), type, amount, cat, date: d, note: note || '' });
-  const money = [
-    m('in', 12000, 'الشغل', addDays(t, -12)),
-    m('in', 2500, 'فريلانس', addDays(t, -8)),
-    m('out', 1800, 'أكل', addDays(t, -11)),
-    m('out', 450, 'مواصلات', addDays(t, -10)),
-    m('out', 3200, 'بيت', addDays(t, -7)),
-    m('out', 600, 'نت', addDays(t, -6)),
-    m('out', 950, 'صحة', addDays(t, -4)),
-    m('out', 300, 'أكل', addDays(t, -2)),
-    m('out', 700, 'مواصلات', addDays(t, -1)),
-  ];
-  return { v: 1, habits, tasks, goals, money };
-}
-
 let DB = null;
 let S = { route: 'home', mOffset: 0, taskTab: 'today', confirmClear: false };
+const SEED_V = 2;
+const SEED_HABITS = ['الفجر', 'الظهر', 'العصر', 'المغرب', 'العشاء', 'ورد القرآن', 'التمر سبع حبات', 'مذاكرة', 'رياضة', 'النوم قبل ١٢'];
+function seedDB() {
+  return { v: 1, seedV: SEED_V, tasks: [], goals: [], money: [],
+    habits: SEED_HABITS.map((n, i) => ({ id: 'hb' + (i + 1), name: n, createdAt: todayISO(), done: {} })) };
+}
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) { const d = JSON.parse(raw); if (d && d.v === 1) return d; }
+    if (raw) { const d = JSON.parse(raw); if (d && d.v === 1 && d.seedV === SEED_V) return d; }
   } catch (e) { /* corrupted store: fall through to seed */ }
-  const s = seed();
+  const s = seedDB();
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
   return s;
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) {} }
+function save() { DB.seedV = SEED_V; try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) {} }
 
 /* ---------------- derived ---------------- */
 const doneOn = (h, d) => !!(h && h.done && h.done[d]);
@@ -159,13 +120,14 @@ function habitRow(h) {
     '<div class="sub">' + dots(h) + (st ? '<span class="streak">' + I.flame + '<span class="num">' + ar(st) + '</span></span>' : '') + '</div></div>' +
     '</div>';
 }
-function taskRow(t) {
+function taskRow(t, showDate) {
   const late = !t.done && t.due && t.due < todayISO();
+  const dateChip = showDate && t.due ? '<span class="chip">' + (t.done && t.doneAt ? 'خلصت ' + dayLabel(t.doneAt) : dayLabel(t.due)) + '</span>' : '';
   return '<div class="row' + (t.done ? ' done' : '') + '">' +
     '<button class="tick sm' + (t.done ? ' on' : '') + '" data-act="toggle-task" data-id="' + t.id + '" aria-label="' + esc(t.title) + '">' + I.check + '</button>' +
     '<div class="body" data-act="task-sheet" data-id="' + t.id + '"><div class="title">' + esc(t.title) + '</div>' +
     '<div class="sub"><span class="chip p-' + t.priority + '"><i class="dot"></i>' + prioLabel(t.priority) + '</span>' +
-    (late ? '<span class="late">متأخرة</span>' : '') + '</div></div>' +
+    dateChip + (late ? '<span class="late">متأخرة</span>' : '') + '</div></div>' +
     '</div>';
 }
 function secHead(title, count) {
@@ -183,7 +145,7 @@ function topbar() {
       '<button class="iconbtn gold" data-act="new-habit" aria-label="عادة جديدة">' + I.plus + '</button>',
     tasks: '<div><div class="page-title">مهام</div><div class="page-sub num">' + ar(DB.tasks.filter(x => !x.done).length) + ' مفتوحة</div></div><div class="spacer"></div>' +
       '<button class="iconbtn gold" data-act="new-task" aria-label="مهمة جديدة">' + I.plus + '</button>',
-    goals: '<div><div class="page-title">أهداف</div><div class="page-sub num">' + ar(DB.goals.length) + '</div></div><div class="spacer"></div>' +
+    goals: '<div><div class="page-title">أهداف</div><div class="page-sub num">' + ar(DB.goals.length) + ' ' + goalWord(DB.goals.length) + '</div></div><div class="spacer"></div>' +
       '<button class="iconbtn gold" data-act="new-goal" aria-label="هدف جديد">' + I.plus + '</button>',
     money: '<div><div class="page-title">فلوس</div><div class="page-sub num">' + MONTHS[new Date().getMonth()] + '</div></div><div class="spacer"></div>' +
       '<button class="iconbtn gold" data-act="new-money" aria-label="حركة جديدة">' + I.plus + '</button>',
@@ -224,7 +186,9 @@ function homeView() {
   html += '<div class="glass card"><div class="rows">' + (DB.habits.length ? DB.habits.map(habitRow).join('') : '<div class="empty">مفيش عادات</div>') + '</div></div>';
 
   html += secHead('مهام النهاردة', dueToday + late);
-  html += '<div class="glass card"><div class="rows">' + (openTasks.length ? openTasks.map(taskRow).join('') : '<div class="empty">خلصت النهاردة</div>') + '</div></div>';
+  const todayAll = DB.tasks.filter(x => x.due === t);
+  const tasksEmpty = todayAll.length ? 'خلصت النهاردة' : 'مفيش مهام النهاردة';
+  html += '<div class="glass card"><div class="rows">' + (openTasks.length ? openTasks.map(taskRow).join('') : '<div class="empty">' + tasksEmpty + '</div>') + '</div></div>';
 
   if (goals.length) {
     html += secHead('أهداف');
@@ -285,55 +249,94 @@ function habitsView() {
   return html;
 }
 
+/* ---------------- shared bits ---------------- */
+function dayLabel(d) {
+  if (!d) return '';
+  const t = todayISO();
+  if (d === t) return 'النهاردة';
+  if (d === addDays(t, 1)) return 'بكرة';
+  if (d === addDays(t, -1)) return 'امبارح';
+  const dd = parseISO(d);
+  const y = dd.getFullYear() === new Date().getFullYear() ? '' : ' ' + ar(dd.getFullYear());
+  return ar(dd.getDate()) + ' ' + MONTHS[dd.getMonth()] + y;
+}
+function statRow(items) {
+  return '<div class="statrow">' + items.map(x =>
+    '<div class="cellstat"><span>' + x[0] + '</span><b class="num' + (x[2] ? ' ' + x[2] : '') + '">' + x[1] + '</b></div>').join('') + '</div>';
+}
+
 /* ---------------- tasks ---------------- */
 function tasksView() {
   const t = todayISO();
+  const todayAll = DB.tasks.filter(x => x.due === t);
+  const doneToday = todayAll.filter(x => x.done).length;
+  const late = tasksOverdue();
+  const open = DB.tasks.filter(x => !x.done).length;
+  const pct = todayAll.length ? (doneToday / todayAll.length) * 100 : 0;
   const tabs = [['today', 'النهاردة'], ['late', 'متأخرة'], ['next', 'جاي'], ['done', 'خلصت']];
-  let html = '<div class="seg">' + tabs.map(x =>
+
+  let html = '<div class="glass card">' +
+    statRow([['النهاردة', ar(doneToday) + '/' + ar(todayAll.length)], ['متأخرة', ar(late.length), late.length ? 'late' : ''], ['مفتوحة', ar(open)]]) +
+    '<div class="bar" style="margin-top:12px"><i style="width:' + pct.toFixed(1) + '%"></i></div></div>';
+
+  html += '<div class="seg">' + tabs.map(x =>
     '<button data-act="task-tab" data-v="' + x[0] + '" class="' + (S.taskTab === x[0] ? 'on' : '') + '">' + x[1] +
-    (x[0] === 'late' && tasksOverdue().length ? ' <span class="num">' + ar(tasksOverdue().length) + '</span>' : '') + '</button>').join('') + '</div>';
+    (x[0] === 'late' && late.length ? ' <span class="num">' + ar(late.length) + '</span>' : '') + '</button>').join('') + '</div>';
 
   if (S.taskTab === 'today') {
-    const list = DB.tasks.filter(x => x.due === t).sort((a, b) => (a.done - b.done) || (a.priority === 'high' ? -1 : 1));
-    html += '<div class="glass card"><div class="rows">' + (list.length ? list.map(taskRow).join('') : '<div class="empty">مفيش مهام النهاردة</div>') + '</div></div>';
+    const list = todayAll.slice().sort((a, b) => (a.done - b.done) || (a.priority === 'high' ? -1 : 1));
+    html += '<div class="glass card"><div class="rows">' + (list.length ? list.map(x => taskRow(x)).join('') : '<div class="empty">مفيش مهام النهاردة</div>') + '</div></div>';
   } else if (S.taskTab === 'late') {
-    const list = tasksOverdue().sort((a, b) => a.due < b.due ? -1 : 1);
-    html += '<div class="glass card"><div class="rows">' + (list.length ? list.map(taskRow).join('') : '<div class="empty">مفيش متأخرات</div>') + '</div></div>';
+    const list = late.slice().sort((a, b) => a.due < b.due ? -1 : 1);
+    html += '<div class="glass card"><div class="rows">' + (list.length ? list.map(x => taskRow(x, true)).join('') : '<div class="empty">مفيش متأخرات</div>') + '</div></div>';
   } else if (S.taskTab === 'next') {
     const list = tasksLater().sort((a, b) => a.due < b.due ? -1 : 1);
     if (!list.length) html += '<div class="glass card"><div class="empty">مفيش جاي</div></div>';
     else {
       const groups = {};
       list.forEach(x => { (groups[x.due] = groups[x.due] || []).push(x); });
-      html += Object.keys(groups).sort().map(d => {
-        const dd = parseISO(d), label = diffDays(d, t) === 1 ? 'بكرة' : WD[dd.getDay()] + ' ' + ar(dd.getDate()) + ' ' + MONTHS[dd.getMonth()];
-        return secHead(label, groups[d].length) + '<div class="glass card"><div class="rows">' + groups[d].map(taskRow).join('') + '</div></div>';
-      }).join('');
+      html += Object.keys(groups).sort().map(d =>
+        secHead(dayLabel(d), groups[d].length) +
+        '<div class="glass card"><div class="rows">' + groups[d].map(x => taskRow(x)).join('') + '</div></div>').join('');
     }
   } else {
-    const list = DB.tasks.filter(x => x.done).sort((a, b) => (b.doneAt || '') < (a.doneAt || '') ? -1 : 1).slice(0, 40);
-    html += '<div class="glass card"><div class="rows">' + (list.length ? list.map(taskRow).join('') : '<div class="empty">مفيش حاجة خلصت</div>') + '</div></div>';
+    const list = DB.tasks.filter(x => x.done).sort((a, b) => (b.doneAt || '') < (a.doneAt || '') ? -1 : 1).slice(0, 50);
+    html += '<div class="glass card"><div class="rows">' + (list.length ? list.map(x => taskRow(x, true)).join('') : '<div class="empty">مفيش حاجة خلصت</div>') + '</div></div>';
   }
   return html;
 }
 
 /* ---------------- goals ---------------- */
+function goalPct(g) { return clamp(g.target ? (g.current / g.target) * 100 : 0, 0, 100); }
+function goalCard(g) {
+  const pct = goalPct(g);
+  const left = Math.max(0, g.target - g.current);
+  const days = g.due ? diffDays(g.due, todayISO()) : null;
+  const status = pct >= 100 ? 'خلص' : days === null ? '' : days < 0 ? 'متأخر ' + ar(-days) + ' يوم' : days === 0 ? 'النهاردة' : 'باقي ' + ar(days) + ' يوم';
+  return '<div class="glass card" data-act="goal-sheet" data-id="' + g.id + '">' +
+    '<div class="goal-top"><div class="goal-title">' + esc(g.title) + '</div>' +
+    '<span class="goal-pct num">' + ar(Math.round(pct)) + '٪</span></div>' +
+    '<div class="bar" style="margin:12px 0 10px"><i style="width:' + pct.toFixed(1) + '%"></i></div>' +
+    '<div class="goal-meta"><span class="num">' + num(g.current) + ' من ' + num(g.target) + '</span>' +
+    '<span class="num">' + (pct >= 100 ? 'تم' : 'باقي ' + num(left)) + '</span></div>' +
+    '<div class="goal-foot">' +
+    '<span class="chip">' + I.cal + (g.due ? dayLabel(g.due) + ' ' + ar(parseISO(g.due).getFullYear()) : '—') + '</span>' +
+    (status ? '<span class="chip' + (days < 0 ? ' p-high' : '') + '">' + status + '</span>' : '') +
+    '</div></div>';
+}
+function goalWord(n) { return n === 1 ? 'هدف' : n === 2 ? 'هدفين' : 'أهداف'; }
 function goalsView() {
   if (!DB.goals.length) return '<div class="glass card"><div class="empty">مفيش أهداف</div></div>';
-  return DB.goals.map(g => {
-    const pct = clamp(g.target ? (g.current / g.target) * 100 : 0, 0, 100);
-    const left = Math.max(0, g.target - g.current);
-    const dd = g.due ? parseISO(g.due) : null;
-    return '<div class="glass card" data-act="goal-sheet" data-id="' + g.id + '">' +
-      '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px">' +
-      '<div><div style="font-size:17px;font-weight:700;letter-spacing:-.2px">' + esc(g.title) + '</div>' +
-      '<div class="sub num" style="font-size:12.5px;color:rgba(246,243,236,.5);margin-top:3px;display:flex;align-items:center;gap:6px">' + I.cal +
-      (dd ? WD[dd.getDay()] + ' ' + ar(dd.getDate()) + ' ' + MONTHS[dd.getMonth()] + ' ' + ar(dd.getFullYear()) : '—') + '</div></div>' +
-      '<span class="num" style="font-size:19px;font-weight:700;color:#F3DFB4">' + ar(Math.round(pct)) + '٪</span></div>' +
-      '<div class="bar"><i style="width:' + pct.toFixed(1) + '%"></i></div>' +
-      '<div style="display:flex;justify-content:space-between;margin-top:10px;font-size:12.5px;font-weight:600;color:rgba(246,243,236,.5)">' +
-      '<span class="num">' + num(g.current) + ' / ' + num(g.target) + '</span><span class="num">باقي ' + num(left) + '</span></div></div>';
-  }).join('');
+  const avg = Math.round(DB.goals.reduce((s, g) => s + goalPct(g), 0) / DB.goals.length);
+  const sorted = DB.goals.slice().sort((a, b) => (a.due || '9999-12-31') < (b.due || '9999-12-31') ? -1 : 1);
+  const next = sorted.find(g => g.due && g.due >= todayISO());
+  const done = DB.goals.filter(g => goalPct(g) >= 100).length;
+  let html = '<div class="glass card">' +
+    statRow([['الأهداف', ar(DB.goals.length)], ['متوسط التقدم', ar(avg) + '٪'], ['خلص', ar(done) + '/' + ar(DB.goals.length)]]) +
+    '<div class="bar" style="margin-top:12px"><i style="width:' + avg + '%"></i></div>' +
+    (next ? '<div class="goal-foot" style="margin-top:10px"><span class="chip">' + I.cal + 'أقرب تاريخ ' + dayLabel(next.due) + '</span></div>' : '') +
+    '</div>';
+  return html + sorted.map(goalCard).join('');
 }
 
 /* ---------------- money ---------------- */
@@ -346,22 +349,32 @@ function moneyView() {
   const md = monthDays(S.mOffset);
   const pre = md.y + '-' + pad(md.m + 1);
   const list = DB.money.filter(e => e.date.slice(0, 7) === pre).sort((a, b) => a.date < b.date ? 1 : -1);
-  let html = '<div class="glass hero card">' + monthHead(S.mOffset) +
-    '<div style="display:flex;gap:10px;margin-top:4px">' +
-    '<div style="flex:1"><div style="font-size:12px;font-weight:600;color:rgba(246,243,236,.5)">دخل</div><div class="num pos" style="font-size:17px;font-weight:700;margin-top:2px">' + num(mm.inc) + '</div></div>' +
-    '<div style="flex:1"><div style="font-size:12px;font-weight:600;color:rgba(246,243,236,.5)">مصروف</div><div class="num neg" style="font-size:17px;font-weight:700;margin-top:2px">' + num(mm.out) + '</div></div>' +
-    '<div style="flex:1"><div style="font-size:12px;font-weight:600;color:rgba(246,243,236,.5)">الصافي</div><div class="num ' + (mm.net >= 0 ? 'pos' : 'neg') + '" style="font-size:17px;font-weight:700;margin-top:2px">' + num(mm.net) + '</div></div>' +
-    '</div></div>';
 
-  if (!list.length) return html + '<div class="glass card"><div class="empty">مفيش حركات</div></div>';
+  let html = '<div class="glass hero card">' + monthHead(S.mOffset) +
+    statRow([['دخل', num(mm.inc), 'pos'], ['مصروف', num(mm.out), 'neg'], ['الصافي', num(mm.net), mm.net >= 0 ? 'pos' : 'neg']]) + '</div>';
+
+  const cats = {};
+  list.filter(e => e.type === 'out').forEach(e => { cats[e.cat] = (cats[e.cat] || 0) + (+e.amount); });
+  const arr = Object.keys(cats).map(k => [k, cats[k]]).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  if (arr.length) {
+    const max = arr[0][1], tot = mm.out || 1;
+    html += '<div class="glass card"><div class="card-head"><span>المصروف بالتصنيف</span><span class="num">' + num(mm.out) + '</span></div>' +
+      arr.map(c => '<div class="catrow"><span class="name">' + esc(c[0]) + '</span>' +
+        '<span class="minibar"><i style="width:' + ((c[1] / max) * 100).toFixed(1) + '%"></i></span>' +
+        '<span class="amt num">' + num(c[1]) + ' <em>' + ar(Math.round((c[1] / tot) * 100)) + '٪</em></span></div>').join('') + '</div>';
+  }
+
+  if (!list.length) return html + '<div class="glass card"><div class="empty">مفيش حركات الشهر ده</div></div>';
+
   let last = '';
   html += '<div class="glass card"><div class="rows">' + list.map(e => {
     const dd = parseISO(e.date);
-    const head = e.date !== last ? (last = e.date, WD[dd.getDay()] + ' ' + ar(dd.getDate()) + ' ' + MONTHS[dd.getMonth()]) : '';
-    return (head ? '<div class="sub num" style="padding-top:8px;font-size:11.5px;font-weight:600;color:rgba(246,243,236,.34)">' + head + '</div>' : '') +
-      '<div class="row"><div class="body"><div class="title">' + esc(e.cat) + '</div>' +
+    const head = e.date !== last ? (last = e.date, dayLabel(e.date)) : '';
+    return (head ? '<div class="ghead num">' + head + '</div>' : '') +
+      '<div class="row" data-act="money-sheet" data-id="' + e.id + '">' +
+      '<div class="body"><div class="title">' + esc(e.cat) + '</div>' +
       '<div class="sub">' + (e.note ? esc(e.note) : (e.type === 'in' ? 'دخل' : 'مصروف')) + '</div></div>' +
-      '<span class="num ' + (e.type === 'in' ? 'pos' : 'neg') + '" style="font-size:16px;font-weight:700">' +
+      '<span class="num ' + (e.type === 'in' ? 'pos' : 'neg') + '" dir="ltr" style="font-size:16px;font-weight:700">' +
       (e.type === 'in' ? '+' : '−') + num(e.amount) + '</span></div>';
   }).join('') + '</div></div>';
   return html;
@@ -521,6 +534,7 @@ document.addEventListener('click', e => {
     case 'habit-sheet': { const h = DB.habits.find(x => x.id === id); if (h) habitSheet(h); break; }
     case 'task-sheet': { const t = DB.tasks.find(x => x.id === id); if (t) newTaskSheet(t); break; }
     case 'goal-sheet': { const g = DB.goals.find(x => x.id === id); if (g) newGoalSheet(g); break; }
+    case 'money-sheet': { const e2 = DB.money.find(x => x.id === id); if (e2) newMoneySheet(e2); break; }
     case 'new-habit': newHabitSheet(); break;
     case 'new-task': newTaskSheet(null); break;
     case 'new-goal': newGoalSheet(null); break;
@@ -540,7 +554,7 @@ document.addEventListener('click', e => {
     case 'export': exportData(); break;
     case 'import': document.getElementById('importFile').click(); break;
     case 'clear':
-      if (S.confirmClear) { DB = { v: 1, habits: [], tasks: [], goals: [], money: [] }; save(); S.confirmClear = false; closeSheet(); render(); }
+      if (S.confirmClear) { DB = { v: 1, seedV: SEED_V, habits: [], tasks: [], goals: [], money: [] }; save(); S.confirmClear = false; closeSheet(); render(); }
       else { S.confirmClear = true; el.querySelector('span').textContent = 'اضغط تاني للتأكيد'; el.classList.add('armed'); }
       break;
   }
@@ -553,7 +567,7 @@ document.getElementById('importFile').addEventListener('change', ev => {
     try {
       const d = JSON.parse(rd.result);
       if (!d || d.v !== 1 || !Array.isArray(d.habits)) throw new Error('bad file');
-      DB = { v: 1, habits: d.habits || [], tasks: d.tasks || [], goals: d.goals || [], money: d.money || [] };
+      DB = { v: 1, seedV: SEED_V, habits: d.habits || [], tasks: d.tasks || [], goals: d.goals || [], money: d.money || [] };
       save(); closeSheet(); render();
     } catch (err) { alert('الملف مش صالح'); }
   };
