@@ -164,6 +164,7 @@ function tabbar() {
 }
 
 /* ---------------- home ---------------- */
+function monthEmpty() { const p = todayISO().slice(0, 7); return !DB.money.some(e => e.date.slice(0, 7) === p); }
 function homeView() {
   const t = todayISO();
   const done = habitsDoneOn(t), total = DB.habits.length;
@@ -179,7 +180,7 @@ function homeView() {
     '<div class="stats">' +
     '<div class="stat"><span class="k">' + I.habits + 'عادات</span><span class="v num">' + ar(done) + '<small>من ' + ar(total) + '</small></span></div>' +
     '<div class="stat"><span class="k">' + I.tasks + 'مهام</span><span class="v num">' + ar(dueToday + late) + '</span></div>' +
-    '<div class="stat"><span class="k">' + I.wallet + 'الشهر ده</span><span class="v num ' + (mm.net >= 0 ? 'pos' : 'neg') + '">' + num(mm.net) + '<small>ج.م</small></span></div>' +
+    '<div class="stat"><span class="k">' + I.wallet + 'الشهر ده</span>' + (monthEmpty() ? '<span class="v num">—</span>' : '<span class="v num ' + (mm.net >= 0 ? 'pos' : 'neg') + '">' + num(mm.net) + '<small>ج.م</small></span>') + '</div>' +
     '</div></div></div>';
 
   html += secHead('عادات النهاردة', done + '/' + total);
@@ -350,8 +351,10 @@ function moneyView() {
   const pre = md.y + '-' + pad(md.m + 1);
   const list = DB.money.filter(e => e.date.slice(0, 7) === pre).sort((a, b) => a.date < b.date ? 1 : -1);
 
+  const none = !list.length;
+  const cell = (lbl, v, cls) => none ? [lbl, '—', ''] : [lbl, v, cls];
   let html = '<div class="glass hero card">' + monthHead(S.mOffset) +
-    statRow([['دخل', num(mm.inc), 'pos'], ['مصروف', num(mm.out), 'neg'], ['الصافي', num(mm.net), mm.net >= 0 ? 'pos' : 'neg']]) + '</div>';
+    statRow([cell('دخل', num(mm.inc), 'pos'), cell('مصروف', num(mm.out), 'neg'), cell('الصافي', num(mm.net), mm.net >= 0 ? 'pos' : 'neg')]) + '</div>';
 
   const cats = {};
   list.filter(e => e.type === 'out').forEach(e => { cats[e.cat] = (cats[e.cat] || 0) + (+e.amount); });

@@ -1,6 +1,6 @@
 /* أيامي — offline shell. Bump CACHE when the shell changes. */
-const CACHE = 'ayyami-v4';
-const ASSETS = ['./', './index.html', './app.css?v=4', './app.js?v=4', './manifest.webmanifest', './icon.png',
+const CACHE = 'ayyami-v5';
+const ASSETS = ['./', './index.html', './app.css?v=5', './app.js?v=5', './manifest.webmanifest', './icon.png',
   './plex-400.woff2', './plex-500.woff2', './plex-600.woff2', './plex-700.woff2'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
